@@ -31,8 +31,10 @@ void main() {
   float rawLuma = getLuma(c0);
   float edge = clamp((abs(rawLuma - getLuma(cR)) + abs(rawLuma - getLuma(cD))) * 4.5, 0.0, 1.0);
 
-  // Deepen blacks significantly and sculpt a dramatic monochrome tonal curve
-  float sculpted = smoothstep(0.07, 0.94, pow(rawLuma, 1.32));
+  // Lift midtones with gamma while preserving genuine blacks and facial contours
+  float gammaLuma = pow(clamp(rawLuma, 0.0, 1.0), 0.75);
+  float contrastLuma = smoothstep(0.02, 0.88, gammaLuma);
+  float sculpted = mix(gammaLuma, contrastLuma, 0.58);
   float videoLuma = clamp(sculpted + edge * 0.18, 0.0, 1.0);
 
   // Initial monochrome dust luminance before first frame arrives
@@ -99,14 +101,6 @@ void main() {
 
   gl_Position = vec4(projectedXY, 0.0, 1.0);
 
-  // Soft edge feathering so the 16:9 eye field floats organically in darkness
-  float edgeMask =
-    smoothstep(0.0, 0.075, a_uv.y) *
-    smoothstep(1.0, 0.925, a_uv.y) *
-    smoothstep(0.0, 0.035, a_uv.x) *
-    smoothstep(1.0, 0.965, a_uv.x);
-  float effectiveEdgeMask = mix(1.0, edgeMask, easeOut);
-
   // Tiny shimmering variation
   float shimmer = 0.88 + 0.12 * sin(u_time * 2.4 + a_seed.z * 15.707);
 
@@ -122,10 +116,10 @@ void main() {
   v_luma = luma;
   v_edge = edge;
 
-  // Deepen shadows strongly into pure black void while keeping highlights luminous
-  float formedAlpha = smoothstep(0.025, 0.88, luma) * 0.92 + edge * 0.16;
+  // Keep genuinely dark regions deep while lifting midtones and highlights for readability
+  float formedAlpha = mix(0.05, 1.0, smoothstep(0.03, 0.42, luma)) + edge * 0.20;
   float cloudAlpha = (0.18 + 0.45 * a_seed.x) * smoothstep(0.35, 0.95, depthScale);
   float dissolveAlpha = 1.0 - smoothstep(0.04, 1.0, d);
 
-  v_alpha = clamp(mix(cloudAlpha, formedAlpha, easeOut) * effectiveEdgeMask * dissolveAlpha, 0.0, 1.0);
+  v_alpha = clamp(mix(cloudAlpha, formedAlpha, easeOut) * dissolveAlpha, 0.0, 1.0);
 }

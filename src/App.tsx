@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import rinkiVideoSrc from './assets/Rinki_coding.mp4';
+import anaVideoSrc from './assets/Ana_coding.mp4';
 import { BengaliFinale } from './components/BengaliFinale';
 import { ParticleVideo, type ExperiencePhase } from './components/ParticleVideo';
 import { StartOverlay } from './components/StartOverlay';
@@ -50,7 +50,7 @@ export function App() {
     <main className="stage-root">
       <ParticleVideo
         videoRef={videoRef}
-        videoSrc={rinkiVideoSrc}
+        videoSrc={anaVideoSrc}
         phase={phase}
         onEnded={handleVideoEnded}
         onDissolveComplete={handleDissolveComplete}

@@ -78,16 +78,21 @@ export function ParticleVideo({
 }: ParticleVideoProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<ExperiencePhase>(phase);
-  const playStartRef = useRef<number>(0);
   const dissolveStartRef = useRef<number>(0);
   const dissolveNotifiedRef = useRef<boolean>(false);
+  const endedNotifiedRef = useRef<boolean>(false);
+  const onEndedRef = useRef(onEnded);
+
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
 
   useEffect(() => {
     const prev = phaseRef.current;
     phaseRef.current = phase;
     if (phase === 'playing' && prev !== 'playing') {
-      playStartRef.current = performance.now();
       dissolveNotifiedRef.current = false;
+      endedNotifiedRef.current = false;
     } else if (phase === 'dissolving' && prev !== 'dissolving') {
       dissolveStartRef.current = performance.now();
       dissolveNotifiedRef.current = false;
@@ -291,10 +296,23 @@ export function ParticleVideo({
       // Compute 3.6s multiverse dust formation (0 -> 1) and 1.3s dissolve (0 -> 1)
       let formation = 0;
       let dissolve = 0;
+      const videoDuration =
+        Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
 
       if (currentPhase === 'playing') {
-        const elapsedForm = Math.max(0, (now - playStartRef.current) / 3600);
+        const formationDuration =
+          videoDuration > 0 ? Math.min(3.6, videoDuration * 0.35) : 3.6;
+        const elapsedForm = Math.max(0, video.currentTime) / formationDuration;
         formation = Math.min(1, elapsedForm);
+
+        if (
+          !endedNotifiedRef.current &&
+          (video.ended ||
+            (videoDuration > 0 && video.currentTime >= videoDuration - 0.01 && video.paused))
+        ) {
+          endedNotifiedRef.current = true;
+          onEndedRef.current();
+        }
       } else if (currentPhase === 'dissolving') {
         formation = 1;
         const sinceEnd = Math.max(0, now - dissolveStartRef.current);
@@ -360,7 +378,12 @@ export function ParticleVideo({
         loop={false}
         disablePictureInPicture
         disableRemotePlayback
-        onEnded={onEnded}
+        onEnded={() => {
+          if (!endedNotifiedRef.current) {
+            endedNotifiedRef.current = true;
+            onEnded();
+          }
+        }}
         tabIndex={-1}
         aria-hidden="true"
       />
